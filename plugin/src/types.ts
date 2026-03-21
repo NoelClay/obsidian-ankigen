@@ -102,7 +102,7 @@ export const DEFAULT_SETTINGS: AnkiGenSettings = {
   deckPrefix: "",
   customSystemPrompt: "",
   generateCrossLinks: true,
-  llmTimeout: 90000,
+  llmTimeout: 300000,
   debugMode: false,
   basicModelName: "Basic",
   clozeModelName: "Cloze",
