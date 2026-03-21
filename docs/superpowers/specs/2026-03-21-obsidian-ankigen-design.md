@@ -136,9 +136,31 @@ LLM이 생성하는 content 태그 외에, 플러그인이 자동으로 다음 �
 
 Stage 1의 JSON 응답은 Stage 2의 user 메시지로 그대로 전달된다. 이 방식은 multi-turn이 아닌 독립적 2회 호출이므로, 각 호출의 system 프롬프트를 역할에 맞게 최적화할 수 있다.
 
-`prompt-builder`는 두 종류의 ChatMessage[]를 생성한다:
+`prompt-builder`는 세 종류의 ChatMessage[]를 생성한다:
 - `buildAnalysisMessages(notes: NoteInput[]): ChatMessage[]` -> Stage 1용
 - `buildGenerationMessages(conceptMap: string): ChatMessage[]` -> Stage 2용
+- `buildCrossLinkMessages(allConceptMaps: string[]): ChatMessage[]` -> 종합 연결 카드용
+
+#### Stage 1 개념 맵 JSON 스키마
+
+Stage 1의 출력은 다음 스키마를 따른다 (Zod로 검증):
+
+```typescript
+interface ConceptMap {
+  title: string;              // 노트 제목 또는 주제
+  concepts: Array<{
+    name: string;             // 개념명 (예: "클럭 신호")
+    type: "definition" | "relationship" | "causal" | "procedure";
+    keywords: string[];       // 관련 키워드
+    relatedTo?: string[];     // 연결된 다른 개념명
+  }>;
+  feynmanQuestions: string[]; // 파인만 기법 헤딩에서 추출된 질문들
+  hasCode: boolean;
+  hasFormulas: boolean;
+}
+```
+
+Stage 1 응답이 이 스키마에 맞지 않으면 1회 자동 재요청한다. 재요청에도 실패하면 Stage 1을 건너뛰고 노트 원문을 Stage 2에 직접 전달하는 **폴백 단일 단계 모드**로 전환한다.
 
 `llm-client`는 Stage 1 호출 후 응답을 반환하고, `main.ts`의 파이프라인이 이를 Stage 2에 전달한다.
 
@@ -228,11 +250,11 @@ main.ts: 버튼 클릭
             -> llm-client: Stage 1 -> 개념 맵
             -> prompt-builder.buildGenerationMessages(conceptMap)
             -> llm-client: Stage 2 -> 카드 배열
-            -> (취소 플래그 확인 -- 취소 시 중단)
+            -> (취소 플래그 확인 -- 취소 시 중단, 이미 생성된 카드는 Anki에 전송)
        -> prompt-builder.buildCrossLinkMessages(allConceptMaps)
        -> llm-client: 종합 연결 카드 요청
   -> card-parser: 응답 파싱 (Zod 스키마 검증)
-  -> anki-client: Anki에 카드 전송
+  -> anki-client: Anki에 카드 전송 (취소 불가 -- 배치 전송은 수 초 내 완료)
   -> Notice: "완료! 15장 카드 생성"
 ```
 
