@@ -83,6 +83,12 @@ class ProgressModal extends Modal {
   onClose() { this.cancelled = true; }
 }
 
+function showError(msg: string) {
+  const full = `AnkiGen Error: ${msg}`;
+  console.error(`[AnkiGen]`, full);
+  new Notice(full, 15000); // 15 seconds so user can read it
+}
+
 export default class AnkiGenPlugin extends Plugin {
   settings: AnkiGenSettings = DEFAULT_SETTINGS;
 
@@ -196,14 +202,14 @@ export default class AnkiGenPlugin extends Plugin {
       // --- Pre-flight checks ---
       if (!(await ankiClient.ping())) {
         statusNotice.hide();
-        new Notice("Anki is not running or Anki-Connect is not installed");
+        showError("Anki is not running or Anki-Connect is not installed");
         return;
       }
 
       statusNotice.setMessage("AnkiGen: Checking LLM server...");
       if (!(await llmClient.ping())) {
         statusNotice.hide();
-        new Notice(`LLM server (${s.llmEndpoint}) is not reachable`);
+        showError(`LLM server (${s.llmEndpoint}) is not reachable`);
         return;
       }
 
@@ -212,17 +218,17 @@ export default class AnkiGenPlugin extends Plugin {
         const models = await ankiClient.getModelNames();
         if (!models.includes(s.basicModelName)) {
           statusNotice.hide();
-          new Notice(`Anki note type "${s.basicModelName}" not found. Check settings.`);
+          showError(`Anki note type "${s.basicModelName}" not found. Check settings.`);
           return;
         }
         if (!models.includes(s.clozeModelName)) {
           statusNotice.hide();
-          new Notice(`Anki note type "${s.clozeModelName}" not found. Check settings.`);
+          showError(`Anki note type "${s.clozeModelName}" not found. Check settings.`);
           return;
         }
       } catch (e) {
         statusNotice.hide();
-        new Notice(`Anki-Connect error: ${e}`);
+        showError(`Anki-Connect: ${e}`);
         return;
       }
 
@@ -239,7 +245,7 @@ export default class AnkiGenPlugin extends Plugin {
 
       if (notes.length === 0 || notes.every((n) => !n.content.trim())) {
         statusNotice.hide();
-        new Notice("No content to process");
+        showError("No content to process");
         return;
       }
 
@@ -261,7 +267,7 @@ export default class AnkiGenPlugin extends Plugin {
           allAnkiNotes = await this.runBatch(notes, deckName, llmClient, promptBuilder, statusNotice);
         } catch (e) {
           statusNotice.hide();
-          new Notice(`AnkiGen error: ${e instanceof Error ? e.message : e}`);
+          showError(e instanceof Error ? e.message : String(e));
           return;
         }
       } else {
@@ -271,7 +277,7 @@ export default class AnkiGenPlugin extends Plugin {
         try {
           allAnkiNotes = await this.runIndividual(notes, deckName, llmClient, promptBuilder, modal);
         } catch (e) {
-          new Notice(`AnkiGen error: ${e instanceof Error ? e.message : e}`);
+          showError(e instanceof Error ? e.message : String(e));
           return;
         } finally {
           modal.close();
@@ -292,7 +298,7 @@ export default class AnkiGenPlugin extends Plugin {
       new Notice(`AnkiGen: Done! ${result.added} cards added, ${result.skipped} skipped → ${deckName}`);
     } catch (e) {
       statusNotice.hide();
-      new Notice(`AnkiGen error: ${e instanceof Error ? e.message : e}`);
+      showError(e instanceof Error ? e.message : String(e));
     }
   }
 
