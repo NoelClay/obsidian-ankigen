@@ -1,5 +1,18 @@
-import { Plugin, Notice, TFolder, TFile, Modal, App, Setting } from "obsidian";
+import { Plugin, Notice, TFolder, TFile, Modal, App, Setting, addIcon } from "obsidian";
 import { AnkiGenSettingTab } from "./src/settings";
+
+// Custom AnkiGen icon: flashcard with lightning bolt (brain + auto-generation)
+const ANKIGEN_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Card stack (back) -->
+  <rect x="22" y="12" width="58" height="72" rx="6" opacity="0.3"/>
+  <!-- Card (front) -->
+  <rect x="14" y="20" width="58" height="72" rx="6" fill="currentColor" opacity="0.08"/>
+  <rect x="14" y="20" width="58" height="72" rx="6"/>
+  <!-- Divider line on card -->
+  <line x1="24" y1="52" x2="62" y2="52" opacity="0.4"/>
+  <!-- Lightning bolt (auto-gen symbol) -->
+  <polyline points="60,28 50,50 62,50 48,78" stroke-width="7" fill="none"/>
+</svg>`;
 import { NoteCollector } from "./src/collector";
 import { mapPathToDeck } from "./src/deck-mapper";
 import { decideStrategy } from "./src/token-estimator";
@@ -77,8 +90,11 @@ export default class AnkiGenPlugin extends Plugin {
     await this.loadSettings();
     this.addSettingTab(new AnkiGenSettingTab(this.app, this));
 
+    // Register custom icon
+    addIcon("ankigen", ANKIGEN_ICON);
+
     // Ribbon button: generate from current note
-    this.addRibbonIcon("layers", "AnkiGen: Generate cards", async () => {
+    this.addRibbonIcon("ankigen", "AnkiGen: Generate cards", async () => {
       await this.generateFromActiveNote();
     });
 
@@ -109,13 +125,13 @@ export default class AnkiGenPlugin extends Plugin {
         if (file instanceof TFolder) {
           menu.addItem((item) =>
             item.setTitle("AnkiGen: Generate cards from folder")
-              .setIcon("layers")
+              .setIcon("ankigen")
               .onClick(() => this.runPipeline(undefined, file))
           );
         } else if (file instanceof TFile && file.extension === "md") {
           menu.addItem((item) =>
             item.setTitle("AnkiGen: Generate cards")
-              .setIcon("layers")
+              .setIcon("ankigen")
               .onClick(() => this.runPipeline([file]))
           );
         }
