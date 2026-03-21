@@ -59,7 +59,15 @@ export function toAnkiNotes(
       return {
         deckName,
         modelName: basicModelName,
-        fields: { Front: card.front, Back: card.back },
+        fields: {
+          Question: card.front,
+          Hint: card.hint || "",
+          Answer: card.back,
+          Explanation: card.explanation || "",
+          Context: card.context || "",
+          Source: sourceBasename,
+          Difficulty: card.difficulty || "intermediate",
+        },
         options: { allowDuplicate: false, duplicateScope: "deck" },
         tags: allTags,
       };
@@ -67,7 +75,15 @@ export function toAnkiNotes(
       return {
         deckName,
         modelName: clozeModelName,
-        fields: { Text: card.text, Extra: card.extra || "" },
+        fields: {
+          Text: card.text,
+          Hint: card.hint || "",
+          Extra: card.extra || "",
+          Explanation: card.explanation || "",
+          Context: card.context || "",
+          Source: sourceBasename,
+          Difficulty: card.difficulty || "intermediate",
+        },
         options: { allowDuplicate: false, duplicateScope: "deck" },
         tags: allTags,
       };

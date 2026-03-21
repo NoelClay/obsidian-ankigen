@@ -265,22 +265,12 @@ export default class AnkiGenPlugin extends Plugin {
         return;
       }
 
-      statusNotice.setMessage("AnkiGen: Verifying Anki note types...");
+      statusNotice.setMessage("AnkiGen: Setting up note types...");
       try {
-        const models = await ankiClient.getModelNames();
-        if (!models.includes(s.basicModelName)) {
-          statusNotice.hide();
-          showError(`Anki note type "${s.basicModelName}" not found. Check settings.`);
-          return;
-        }
-        if (!models.includes(s.clozeModelName)) {
-          statusNotice.hide();
-          showError(`Anki note type "${s.clozeModelName}" not found. Check settings.`);
-          return;
-        }
+        await ankiClient.ensureAnkiGenModels();
       } catch (e) {
         statusNotice.hide();
-        showError(`Anki-Connect: ${e}`);
+        showError(`Failed to create AnkiGen note types: ${e}`);
         return;
       }
 

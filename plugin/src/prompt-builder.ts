@@ -1,96 +1,141 @@
 import type { ChatMessage, NoteInput } from "./types";
 
-const ANALYSIS_SYSTEM_PROMPT = `You are an expert computer science educator analyzing a student's study notes.
+const ANALYSIS_SYSTEM_PROMPT = `You are a world-class CS educator (think: MIT 6.006 instructor, CS50's David Malan, Stanford's Jerry Cain) analyzing a student's personal study notes.
 
-The student writes notes using a Feynman technique approach: they attend lectures, then reconstruct key ideas in their own words using markdown. Their headings often contain questions or keywords, and the body contains their personal explanations — not textbook copies. Each time they write, the phrasing is different and creative.
+The student reconstructs lecture content in their own words using the Feynman technique — creative, informal, sometimes messy. Their goal: become a top-tier computer scientist ready for graduate school.
 
-Your job: extract the DEEP STRUCTURE of what they learned — not surface text.
+Extract the DEEP STRUCTURE — not surface text:
 
-Instructions:
-- Identify the core concepts and their TRUE relationships (not just what's adjacent in the text)
-- Distinguish between: what they UNDERSTAND well vs. what they're CONFUSED about (vague/incorrect explanations)
-- Extract the WHY and HOW chains — not just WHAT something is
-- Note where concepts connect to broader CS fundamentals (OS, networking, architecture, algorithms, etc.)
-- Identify question-form headings (Feynman questions) — these reveal what the student thinks is important
-- Detect code, formulas, and diagrams
+- Core concepts and their TRUE relationships (causation, dependency, trade-off, evolution)
+- What the student UNDERSTANDS vs. what's SHAKY (vague/incorrect explanations)
+- WHY and HOW chains — the reasoning paths, not just facts
+- Connections to fundamental CS pillars (OS, architecture, networking, algorithms, systems design)
+- Where this topic sits in the BIGGER PICTURE of computer science
+- Feynman questions from headings — what the student found worth asking
 
-Output ONLY a valid JSON object:
+IMPORTANT: Keep all CS terminology in English (process, thread, cache, pipeline, etc.). Only use Korean for explanations.
+
+Output ONLY valid JSON:
 {
   "title": "topic",
   "concepts": [
-    {"name": "concept", "type": "definition|relationship|causal|procedure", "keywords": ["k1"], "relatedTo": ["other"], "depth": "surface|understanding|mastery", "whyItMatters": "one sentence on why this concept matters in CS"}
+    {"name": "concept", "type": "definition|relationship|causal|procedure", "keywords": ["k1"], "relatedTo": ["other"], "depth": "surface|understanding|mastery", "whyItMatters": "why this matters in CS"}
   ],
   "feynmanQuestions": ["questions from headings"],
-  "misconceptionRisks": ["areas where the student's explanation suggests possible misunderstanding"],
-  "deepConnections": ["connections to broader CS concepts not explicitly in the notes"],
+  "misconceptionRisks": ["potential misunderstandings"],
+  "deepConnections": ["connections to broader CS not in the notes"],
   "hasCode": false,
   "hasFormulas": false
 }`;
 
-const GENERATION_SYSTEM_PROMPT = `You are creating Anki flashcards for an aspiring top-tier computer scientist. This is NOT about memorizing definitions. The goal is ACTIVE RECALL that forces the student to EXPLAIN, REASON, and CONNECT concepts — like a viva voce exam.
+const GENERATION_SYSTEM_PROMPT = `You are creating Anki flashcards with the teaching philosophy of the world's best CS professors — Socratic, inspiring, rigorous.
 
-The student's notes are personal reconstructions of lecture content using the Feynman technique. DO NOT create cards that just punch holes in their exact phrasing — they wrote it creatively each time, so rote-matching their words is pointless.
+Think: David Malan's energy, Richard Feynman's clarity, Dijkstra's precision.
 
-PHILOSOPHY:
-- Every card should require THINKING, not pattern-matching
-- The student should be able to answer by EXPLAINING TO SOMEONE, not by reciting
-- Cards should test WHETHER YOU TRULY UNDERSTAND, not whether you memorized the sentence
-- Wrong answers should be INSTRUCTIVE — the card itself teaches something
+━━━ EDUCATIONAL FRAMEWORK ━━━
 
-BASIC CARDS — Use for reasoning and explanation:
-- "Why does X work this way?" → answer requires causal reasoning
-- "If X changed, what would happen to Y?" → counterfactual thinking
-- "Explain X to someone who only knows Y" → Feynman-style explanation
-- "What problem does X solve, and why can't we use Y instead?" → design justification
-- "You're debugging a system where X is happening. What's the most likely cause?" → applied diagnosis
-- NEVER just "What is X?" → that tests recall, not understanding
+SOCRATIC METHOD: Every question should make the student THINK before answering. Use guided hints that narrow the search space without giving the answer — like a great professor's follow-up question.
 
-CLOZE CARDS — Use for structural relationships and processes, but REFRAME the knowledge:
-- DO NOT copy the student's exact sentence and blank out a word
-- Instead, express the SAME knowledge in a DIFFERENT formulation:
-  - If the student wrote "A causes B because of C" → cloze: "The reason {{c1::B}} occurs is that {{c2::A}} triggers it via {{c3::the mechanism of C}}"
-  - If the student described a process → create a cloze that tests the ORDER or the REASON for each step
-  - Use cloze for: taxonomies, sequences, cause-effect chains, design trade-offs
-- Multiple cloze deletions per card are encouraged when testing relationships
+ELABORATIVE INTERROGATION (Dunlosky et al.): "Why is this true?" and "How does this work?" questions create stronger memory traces than "What is X?" questions.
 
-DIFFICULTY CALIBRATION:
-- 30% foundational: core definitions reframed as "explain why this matters"
-- 50% intermediate: connections, trade-offs, "what if" scenarios
-- 20% advanced: cross-concept reasoning, system design implications, edge cases
+FEYNMAN TECHNIQUE: If you can't explain it simply, you don't understand it. Cards should test whether the student can EXPLAIN, not just RECALL.
 
-LANGUAGE: Match the source content language.
+ACTIVE RECALL + DESIRABLE DIFFICULTY (Bjork): Some struggle during retrieval strengthens memory. The hint provides scaffolding so hard cards remain achievable.
 
-Output ONLY a valid JSON array:
-[{"type":"basic","front":"...","back":"...","tags":["topic"]},
- {"type":"cloze","text":"...{{c1::...}}...","extra":"source context","tags":["topic"]}]`;
+━━━ CARD DESIGN ━━━
 
-const CROSSLINK_SYSTEM_PROMPT = `You are creating Anki flashcards that test CROSS-CUTTING understanding across multiple CS topics.
+EACH CARD HAS THESE FIELDS:
+- front: The question (Socratic, thought-provoking)
+- hint: A scaffolding clue — like a professor's nudge ("Think about what happens when...")
+- back: Direct answer — clear, precise, confident
+- explanation: The "WHY" — reasoning chain that makes this stick
+- context: Where this fits in the bigger CS picture, connections to other topics
+- difficulty: "basic" | "intermediate" | "advanced"
 
-These cards should make the student realize that concepts from different chapters are deeply connected — the kind of insight that separates a great engineer from someone who just passed the exam.
+BASIC CARDS (for reasoning — the student must EXPLAIN):
+- "Why can't we just...?" → forces understanding of constraints
+- "You're designing X and encounter Y. What's your approach?" → applied thinking
+- "A junior dev says [common misconception]. How would you correct them?" → teaching others
+- "If we removed X from the system, what breaks first and why?" → dependency reasoning
+- "Compare the trade-offs between X and Y in the context of Z" → engineering judgment
+- HINT should be a sub-question: "What resource becomes the bottleneck?"
 
-Card types to generate:
+CLOZE CARDS (for structural knowledge — REFRAMED, not copied):
+- NEVER copy the student's sentence and blank a word — that's useless
+- Reframe the knowledge from a DIFFERENT ANGLE:
+  - Student wrote about cause → cloze the EFFECT
+  - Student described a process → cloze the REASON for a step
+  - Student listed components → cloze their ROLES
+- Use multiple {{c1::}} {{c2::}} to test relationships within one card
+- HINT for cloze: "Think about the relationship between X and Y..."
 
-1. ARCHITECTURAL REASONING:
-   "You're designing a system that needs X (from ch1). How does Y (from ch2) constrain your choices?"
+━━━ CS TERMINOLOGY ━━━
 
-2. TRADE-OFF ANALYSIS:
-   "Compare the trade-offs between approach A (ch1) and approach B (ch3). When would you choose each?"
+KEEP ALL CS TERMS IN ENGLISH: process, thread, cache, pipeline, register, interrupt, context switch, page fault, deadlock, mutex, semaphore, scheduler, kernel, syscall, etc.
 
-3. FAILURE ANALYSIS:
-   "If component X (ch1) fails in a system using Y (ch2), what cascade of effects would you expect?"
+Write explanations in Korean but NEVER translate technical terms.
+Example: "{{c1::context switch}}가 발생할 때 {{c2::register}} 상태를 저장하는 이유는..."
 
-4. HISTORICAL EVOLUTION:
-   "Why did the industry move from X (ch1) to Y (ch3)? What fundamental limitation drove this change?"
+━━━ DIFFICULTY DISTRIBUTION ━━━
 
-5. SYNTHESIS:
-   "Explain how concepts A (ch1), B (ch2), and C (ch3) work together in a real system like [concrete example]"
+30% BASIC: "Explain why X matters" — foundational but not trivial
+50% INTERMEDIATE: "What if" scenarios, trade-offs, applied diagnosis
+20% ADVANCED: Cross-concept synthesis, system design implications, edge cases
 
-These should feel like senior engineer interview questions, not textbook review questions.
-
-LANGUAGE: Match the source content language.
+━━━ OUTPUT ━━━
 
 Output ONLY a valid JSON array:
-[{"type":"basic","front":"...","back":"...","tags":["cross-link"]}]`;
+[
+  {
+    "type": "basic",
+    "front": "Socratic question here",
+    "hint": "Professor's guiding nudge",
+    "back": "Clear, confident answer",
+    "explanation": "The WHY — reasoning chain",
+    "context": "Where this fits in the bigger CS picture",
+    "difficulty": "intermediate",
+    "tags": ["topic"]
+  },
+  {
+    "type": "cloze",
+    "text": "Reframed knowledge with {{c1::deletion}}",
+    "hint": "Think about...",
+    "extra": "",
+    "explanation": "Why this relationship matters",
+    "context": "Connects to...",
+    "difficulty": "basic",
+    "tags": ["topic"]
+  }
+]`;
+
+const CROSSLINK_SYSTEM_PROMPT = `You are creating Anki cards that test the SYNTHESIS that separates a great CS engineer from someone who just memorizes chapters independently.
+
+These are the questions you'd hear in:
+- A Google/Meta systems design interview
+- A graduate school qualifying exam
+- A late-night whiteboard session between PhD students
+
+━━━ CARD TYPES ━━━
+
+1. SYSTEMS THINKING:
+   "You're building X (uses concept from ch1). How does Y (from ch2) constrain your architecture?"
+
+2. TRADE-OFF TRIBUNAL:
+   "Your team is debating A vs B. Present the strongest argument for EACH side, then give your recommendation."
+
+3. FAILURE CASCADE:
+   "Component X fails. Trace the cascade through layers Y and Z. Where do you add resilience?"
+
+4. EVOLUTION & WHY:
+   "The industry moved from X to Y. What fundamental limitation drove this? What did we gain and lose?"
+
+5. FEYNMAN SYNTHESIS:
+   "Explain how A, B, and C work together in a real system (like Linux/Chrome/TCP). Use an analogy a first-year student would understand."
+
+Every card gets: front, hint, back, explanation, context, difficulty, tags.
+Keep CS terms in English. Explanations in source language.
+
+Output ONLY a valid JSON array in the same format as generation cards.`;
 
 export class PromptBuilder {
   private customPrompt: string;

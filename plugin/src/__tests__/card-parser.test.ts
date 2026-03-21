@@ -50,22 +50,37 @@ describe("parseCardsFromLLM", () => {
 });
 
 describe("toAnkiNotes", () => {
-  it("converts basic card to AnkiConnectNote", () => {
-    const cards = [{ type: "basic" as const, front: "Q?", back: "A", tags: ["os"] }];
-    const notes = toAnkiNotes(cards, "CS::OS", "Basic", "Cloze", "ch05");
+  it("converts basic card to AnkiConnectNote with Socratic fields", () => {
+    const cards = [{
+      type: "basic" as const, front: "Q?", back: "A",
+      hint: "Think about...", explanation: "Because...", context: "Relates to OS",
+      difficulty: "intermediate" as const, tags: ["os"]
+    }];
+    const notes = toAnkiNotes(cards, "CS::OS", "AnkiGen-Socratic", "AnkiGen-Cloze", "ch05");
     expect(notes[0].deckName).toBe("CS::OS");
-    expect(notes[0].modelName).toBe("Basic");
-    expect(notes[0].fields.Front).toBe("Q?");
+    expect(notes[0].modelName).toBe("AnkiGen-Socratic");
+    expect(notes[0].fields.Question).toBe("Q?");
+    expect(notes[0].fields.Hint).toBe("Think about...");
+    expect(notes[0].fields.Answer).toBe("A");
+    expect(notes[0].fields.Explanation).toBe("Because...");
+    expect(notes[0].fields.Context).toBe("Relates to OS");
+    expect(notes[0].fields.Difficulty).toBe("intermediate");
+    expect(notes[0].fields.Source).toBe("ch05");
     expect(notes[0].tags).toContain("ankigen");
     expect(notes[0].tags).toContain("source::ch05");
     expect(notes[0].tags).toContain("os");
   });
 
-  it("converts cloze card to AnkiConnectNote", () => {
-    const cards = [{ type: "cloze" as const, text: "{{c1::test}}", extra: "info", tags: [] }];
-    const notes = toAnkiNotes(cards, "Deck", "Basic", "Cloze", "note1");
-    expect(notes[0].modelName).toBe("Cloze");
+  it("converts cloze card to AnkiConnectNote with extended fields", () => {
+    const cards = [{
+      type: "cloze" as const, text: "{{c1::test}}", extra: "info",
+      hint: "Remember...", explanation: "Why", context: "Links to",
+      difficulty: "basic" as const, tags: []
+    }];
+    const notes = toAnkiNotes(cards, "Deck", "AnkiGen-Socratic", "AnkiGen-Cloze", "note1");
+    expect(notes[0].modelName).toBe("AnkiGen-Cloze");
     expect(notes[0].fields.Text).toBe("{{c1::test}}");
-    expect(notes[0].fields.Extra).toBe("info");
+    expect(notes[0].fields.Hint).toBe("Remember...");
+    expect(notes[0].fields.Explanation).toBe("Why");
   });
 });

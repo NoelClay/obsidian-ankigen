@@ -38,11 +38,15 @@ export const ConceptMapSchema = z.object({
 
 export type ConceptMap = z.infer<typeof ConceptMapSchema>;
 
-// --- Card Output (Stage 2 output) ---
+// --- Card Output (Stage 2 output) — Socratic/Elaborative format ---
 export const BasicCardSchema = z.object({
   type: z.literal("basic"),
   front: z.string().min(1),
+  hint: z.string().optional().default(""),
   back: z.string().min(1),
+  explanation: z.string().optional().default(""),
+  context: z.string().optional().default(""),
+  difficulty: z.enum(["basic", "intermediate", "advanced"]).optional().default("intermediate"),
   tags: z.array(z.string()).optional().default([]),
 });
 
@@ -51,7 +55,11 @@ export const ClozeCardSchema = z.object({
   text: z.string().min(1).refine((s) => /\{\{c\d+::/.test(s), {
     message: "Cloze text must contain at least one {{c1::...}} deletion",
   }),
+  hint: z.string().optional().default(""),
   extra: z.string().optional().default(""),
+  explanation: z.string().optional().default(""),
+  context: z.string().optional().default(""),
+  difficulty: z.enum(["basic", "intermediate", "advanced"]).optional().default("intermediate"),
   tags: z.array(z.string()).optional().default([]),
 });
 
@@ -63,6 +71,10 @@ export const CardOutputSchema = z.discriminatedUnion("type", [
 export const CardArraySchema = z.array(CardOutputSchema);
 
 export type CardOutput = z.infer<typeof CardOutputSchema>;
+
+// --- Custom Anki Model Names ---
+export const ANKIGEN_BASIC_MODEL = "AnkiGen-Socratic";
+export const ANKIGEN_CLOZE_MODEL = "AnkiGen-Cloze";
 
 // --- Anki-Connect Note ---
 export interface AnkiConnectNote {
@@ -95,7 +107,7 @@ export const DEFAULT_SETTINGS: AnkiGenSettings = {
   llmEndpoint: "http://localhost:8317/v1/chat/completions",
   llmApiKey: "local-key",
   llmModel: "claude-opus-4-6",
-  llmTemperature: 0.3,
+  llmTemperature: 0.7,
   maxContextTokens: 1000000,
   ankiConnectUrl: "http://127.0.0.1:8765",
   stripPrefixes: ["00-Inbox", "10-Projects", "20-Areas", "30-Resources", "40-Archives"],
@@ -104,6 +116,6 @@ export const DEFAULT_SETTINGS: AnkiGenSettings = {
   generateCrossLinks: true,
   llmTimeout: 300000,
   debugMode: false,
-  basicModelName: "Basic",
-  clozeModelName: "Cloze",
+  basicModelName: "AnkiGen-Socratic",
+  clozeModelName: "AnkiGen-Cloze",
 };
