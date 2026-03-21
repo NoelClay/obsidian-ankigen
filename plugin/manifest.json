@@ -4,6 +4,6 @@
   "version": "0.1.0",
   "minAppVersion": "1.0.0",
   "description": "Generate Anki flashcards from notes using LLM",
-  "author": "namykim",
+  "author": "NoelClay",
   "isDesktopOnly": true
 }
