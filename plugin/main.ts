@@ -189,86 +189,111 @@ export default class AnkiGenPlugin extends Plugin {
     });
     const promptBuilder = new PromptBuilder(s.customSystemPrompt);
 
-    // --- Pre-flight checks ---
-    if (!(await ankiClient.ping())) {
-      new Notice("Anki is not running or Anki-Connect is not installed");
-      return;
-    }
-
-    // Check LLM server connectivity (lightweight /v1/models check, no LLM call)
-    if (!(await llmClient.ping())) {
-      new Notice(`LLM server (${s.llmEndpoint}) is not reachable`);
-      return;
-    }
+    // --- Immediate feedback on click ---
+    const statusNotice = new Notice("AnkiGen: Connecting...", 0);
 
     try {
-      const models = await ankiClient.getModelNames();
-      if (!models.includes(s.basicModelName)) {
-        new Notice(`Anki note type "${s.basicModelName}" not found. Check settings.`);
+      // --- Pre-flight checks ---
+      if (!(await ankiClient.ping())) {
+        statusNotice.hide();
+        new Notice("Anki is not running or Anki-Connect is not installed");
         return;
       }
-      if (!models.includes(s.clozeModelName)) {
-        new Notice(`Anki note type "${s.clozeModelName}" not found. Check settings.`);
+
+      statusNotice.setMessage("AnkiGen: Checking LLM server...");
+      if (!(await llmClient.ping())) {
+        statusNotice.hide();
+        new Notice(`LLM server (${s.llmEndpoint}) is not reachable`);
         return;
       }
+
+      statusNotice.setMessage("AnkiGen: Verifying Anki note types...");
+      try {
+        const models = await ankiClient.getModelNames();
+        if (!models.includes(s.basicModelName)) {
+          statusNotice.hide();
+          new Notice(`Anki note type "${s.basicModelName}" not found. Check settings.`);
+          return;
+        }
+        if (!models.includes(s.clozeModelName)) {
+          statusNotice.hide();
+          new Notice(`Anki note type "${s.clozeModelName}" not found. Check settings.`);
+          return;
+        }
+      } catch (e) {
+        statusNotice.hide();
+        new Notice(`Anki-Connect error: ${e}`);
+        return;
+      }
+
+      // --- Collect notes ---
+      statusNotice.setMessage("AnkiGen: Collecting notes...");
+      let notes: NoteInput[];
+      if (folder) {
+        notes = await collector.collectFolder(folder);
+      } else if (files) {
+        notes = await collector.collectFiles(files);
+      } else {
+        notes = await collector.collectActiveNote();
+      }
+
+      if (notes.length === 0 || notes.every((n) => !n.content.trim())) {
+        statusNotice.hide();
+        new Notice("No content to process");
+        return;
+      }
+
+      statusNotice.setMessage(`AnkiGen: ${notes.length} note(s) collected`);
+
+      // --- Determine deck name ---
+      const deckPath = folder ? folder.path : notes[0].path;
+      const deckName = mapPathToDeck(deckPath, s.stripPrefixes, s.deckPrefix);
+
+      // --- Determine strategy ---
+      const strategy = decideStrategy(notes, s.maxContextTokens);
+
+      // --- Execute pipeline ---
+      let allAnkiNotes: AnkiConnectNote[] = [];
+
+      if (strategy === "batch") {
+        statusNotice.setMessage("AnkiGen: Stage 1 — Analyzing notes...");
+        try {
+          allAnkiNotes = await this.runBatch(notes, deckName, llmClient, promptBuilder, statusNotice);
+        } catch (e) {
+          statusNotice.hide();
+          new Notice(`AnkiGen error: ${e instanceof Error ? e.message : e}`);
+          return;
+        }
+      } else {
+        statusNotice.hide(); // Switch to modal for individual mode
+        const modal = new ProgressModal(this.app);
+        modal.open();
+        try {
+          allAnkiNotes = await this.runIndividual(notes, deckName, llmClient, promptBuilder, modal);
+        } catch (e) {
+          new Notice(`AnkiGen error: ${e instanceof Error ? e.message : e}`);
+          return;
+        } finally {
+          modal.close();
+        }
+      }
+
+      if (allAnkiNotes.length === 0) {
+        statusNotice.hide();
+        new Notice("No cards generated");
+        return;
+      }
+
+      // --- Send to Anki ---
+      statusNotice.setMessage(`AnkiGen: Sending ${allAnkiNotes.length} cards to Anki...`);
+      await ankiClient.createDeck(deckName);
+      const result = await ankiClient.addNotes(allAnkiNotes);
+      statusNotice.hide();
+      new Notice(`AnkiGen: Done! ${result.added} cards added, ${result.skipped} skipped → ${deckName}`);
     } catch (e) {
-      new Notice(`Anki-Connect error: ${e}`);
-      return;
+      statusNotice.hide();
+      new Notice(`AnkiGen error: ${e instanceof Error ? e.message : e}`);
     }
-
-    // --- Collect notes ---
-    let notes: NoteInput[];
-    if (folder) {
-      notes = await collector.collectFolder(folder);
-    } else if (files) {
-      notes = await collector.collectFiles(files);
-    } else {
-      notes = await collector.collectActiveNote();
-    }
-
-    if (notes.length === 0 || notes.every((n) => !n.content.trim())) {
-      new Notice("No content to process");
-      return;
-    }
-
-    // --- Determine deck name ---
-    const deckPath = folder ? folder.path : notes[0].path;
-    const deckName = mapPathToDeck(deckPath, s.stripPrefixes, s.deckPrefix);
-
-    // --- Determine strategy ---
-    const strategy = decideStrategy(notes, s.maxContextTokens);
-
-    // --- Execute pipeline ---
-    let allAnkiNotes: AnkiConnectNote[] = [];
-
-    if (strategy === "batch") {
-      const notice = new Notice("LLM analyzing notes...", 0);
-      try {
-        allAnkiNotes = await this.runBatch(notes, deckName, llmClient, promptBuilder, notice);
-      } finally {
-        notice.hide();
-      }
-    } else {
-      // Individual + synthesis with cancellation support
-      const modal = new ProgressModal(this.app);
-      modal.open();
-      try {
-        allAnkiNotes = await this.runIndividual(notes, deckName, llmClient, promptBuilder, modal);
-      } finally {
-        modal.close();
-      }
-    }
-
-    if (allAnkiNotes.length === 0) {
-      new Notice("No cards generated");
-      return;
-    }
-
-    // --- Send to Anki ---
-    new Notice(`Sending ${allAnkiNotes.length} cards to Anki...`);
-    await ankiClient.createDeck(deckName);
-    const result = await ankiClient.addNotes(allAnkiNotes);
-    new Notice(`Done! ${result.added} cards added, ${result.skipped} skipped → ${deckName}`);
   }
 
   private async runBatch(
