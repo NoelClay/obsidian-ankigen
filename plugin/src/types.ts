@@ -22,12 +22,16 @@ export const ConceptSchema = z.object({
   type: z.enum(["definition", "relationship", "causal", "procedure"]),
   keywords: z.array(z.string()),
   relatedTo: z.array(z.string()).optional(),
+  depth: z.enum(["surface", "understanding", "mastery"]).optional(),
+  whyItMatters: z.string().optional(),
 });
 
 export const ConceptMapSchema = z.object({
   title: z.string(),
   concepts: z.array(ConceptSchema),
   feynmanQuestions: z.array(z.string()),
+  misconceptionRisks: z.array(z.string()).optional(),
+  deepConnections: z.array(z.string()).optional(),
   hasCode: z.boolean(),
   hasFormulas: z.boolean(),
 });
@@ -90,9 +94,9 @@ export interface AnkiGenSettings {
 export const DEFAULT_SETTINGS: AnkiGenSettings = {
   llmEndpoint: "http://localhost:8317/v1/chat/completions",
   llmApiKey: "local-key",
-  llmModel: "gemini-2.5-flash",
+  llmModel: "claude-opus-4-6",
   llmTemperature: 0.3,
-  maxContextTokens: 100000,
+  maxContextTokens: 1000000,
   ankiConnectUrl: "http://127.0.0.1:8765",
   stripPrefixes: ["00-Inbox", "10-Projects", "20-Areas", "30-Resources", "40-Archives"],
   deckPrefix: "",

@@ -62,7 +62,7 @@ describe("PromptBuilder", () => {
 
     it("uses cross-link system prompt", () => {
       const msgs = builder.buildCrossLinkMessages(["map1"]);
-      expect(msgs[0].content).toContain("cross-chapter");
+      expect(msgs[0].content).toContain("CROSS-CUTTING");
     });
   });
 
