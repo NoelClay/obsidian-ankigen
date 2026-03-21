@@ -91,6 +91,8 @@ function showError(msg: string) {
 
 export default class AnkiGenPlugin extends Plugin {
   settings: AnkiGenSettings = DEFAULT_SETTINGS;
+  private statusBarEl: HTMLElement | null = null;
+  private healthCheckInterval: number | null = null;
 
   async onload() {
     await this.loadSettings();
@@ -98,6 +100,16 @@ export default class AnkiGenPlugin extends Plugin {
 
     // Register custom icon
     addIcon("ankigen", ANKIGEN_ICON);
+
+    // --- Status bar health check ---
+    this.statusBarEl = this.addStatusBarItem();
+    this.statusBarEl.addClass("ankigen-status");
+    await this.runHealthCheck();
+    // Check every 30 seconds
+    this.healthCheckInterval = window.setInterval(() => this.runHealthCheck(), 30000);
+    this.registerInterval(this.healthCheckInterval);
+    // Click status bar to force re-check
+    this.statusBarEl.addEventListener("click", () => this.runHealthCheck());
 
     // Ribbon button: generate from current note
     this.addRibbonIcon("ankigen", "AnkiGen: Generate cards", async () => {
@@ -125,6 +137,13 @@ export default class AnkiGenPlugin extends Plugin {
       callback: () => this.generateFromMultiSelect(),
     });
 
+    // Command: health check
+    this.addCommand({
+      id: "health-check",
+      name: "AnkiGen: Check service status",
+      callback: () => this.runHealthCheck(true),
+    });
+
     // File explorer context menu
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
@@ -143,6 +162,39 @@ export default class AnkiGenPlugin extends Plugin {
         }
       })
     );
+  }
+
+  private async runHealthCheck(verbose = false) {
+    if (!this.statusBarEl) return;
+
+    const s = this.settings;
+    const ankiClient = new AnkiClient(s.ankiConnectUrl);
+    const llmClient = new LlmClient({
+      endpoint: s.llmEndpoint,
+      apiKey: s.llmApiKey,
+      model: s.llmModel,
+      temperature: s.llmTemperature,
+      timeout: 5000, // short timeout for health check
+      debug: false,
+    });
+
+    const ankiOk = await ankiClient.ping();
+    const llmOk = await llmClient.ping();
+
+    if (ankiOk && llmOk) {
+      this.statusBarEl.setText("AnkiGen: ✓ Ready");
+      this.statusBarEl.style.color = "";
+      if (verbose) new Notice("AnkiGen: All services connected", 5000);
+    } else {
+      const issues: string[] = [];
+      if (!ankiOk) issues.push("Anki");
+      if (!llmOk) issues.push("LLM");
+      this.statusBarEl.setText(`AnkiGen: ✗ ${issues.join(" + ")} offline`);
+      this.statusBarEl.style.color = "var(--text-error)";
+      if (verbose) {
+        showError(`Services offline: ${issues.join(", ")}. Check that Anki and CLIProxyAPI are running.`);
+      }
+    }
   }
 
   async loadSettings() {

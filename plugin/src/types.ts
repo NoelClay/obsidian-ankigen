@@ -90,7 +90,7 @@ export interface AnkiGenSettings {
 export const DEFAULT_SETTINGS: AnkiGenSettings = {
   llmEndpoint: "http://localhost:8317/v1/chat/completions",
   llmApiKey: "local-key",
-  llmModel: "",
+  llmModel: "gemini-2.5-flash",
   llmTemperature: 0.3,
   maxContextTokens: 100000,
   ankiConnectUrl: "http://127.0.0.1:8765",
