@@ -195,10 +195,8 @@ export default class AnkiGenPlugin extends Plugin {
       return;
     }
 
-    // Check LLM server connectivity
-    try {
-      await llmClient.chat([{ role: "user", content: "ping" }]);
-    } catch {
+    // Check LLM server connectivity (lightweight /v1/models check, no LLM call)
+    if (!(await llmClient.ping())) {
       new Notice(`LLM server (${s.llmEndpoint}) is not reachable`);
       return;
     }

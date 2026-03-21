@@ -78,4 +78,28 @@ export class LlmClient {
 
     return content;
   }
+
+  async ping(): Promise<boolean> {
+    try {
+      // Use /v1/models endpoint — lightweight, no LLM call, just checks server is up
+      const baseUrl = this.config.endpoint.replace(/\/chat\/completions$/, "").replace(/\/v1$/, "/v1");
+      const modelsUrl = baseUrl.endsWith("/v1") ? `${baseUrl}/models` : `${baseUrl.replace(/\/v1\/.*$/, "/v1/models")}`;
+
+      const headers: Record<string, string> = {};
+      if (this.config.apiKey) {
+        headers["Authorization"] = `Bearer ${this.config.apiKey}`;
+      }
+
+      const response = await requestUrl({
+        url: modelsUrl,
+        method: "GET",
+        headers,
+        throw: false,
+      });
+
+      return response.status === 200;
+    } catch {
+      return false;
+    }
+  }
 }
